@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>img2psd - 上传图片转 PSD</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0b0f19;
+        --card: rgba(255, 255, 255, 0.06);
+        --border: rgba(255, 255, 255, 0.14);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.68);
+        --primary: #7c5cff;
+        --primary2: #41d1ff;
+        --danger: #ff4d6d;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f6f7fb;
+          --card: rgba(0, 0, 0, 0.04);
+          --border: rgba(0, 0, 0, 0.10);
+          --text: rgba(0, 0, 0, 0.88);
+          --muted: rgba(0, 0, 0, 0.62);
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+          "Segoe UI Emoji";
+        background: radial-gradient(1200px 600px at 10% 10%, rgba(124, 92, 255, 0.18), transparent 40%),
+          radial-gradient(1000px 600px at 90% 20%, rgba(65, 209, 255, 0.18), transparent 35%),
+          var(--bg);
+        color: var(--text);
+        display: grid;
+        place-items: center;
+        padding: 28px 16px;
+      }
+      .wrap {
+        width: min(880px, 100%);
+      }
+      .hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: 0.2px;
+      }
+      .sub {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .badge {
+        border: 1px solid var(--border);
+        background: linear-gradient(135deg, rgba(124, 92, 255, 0.20), rgba(65, 209, 255, 0.12));
+        padding: 8px 10px;
+        border-radius: 999px;
+        color: var(--text);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .card {
+        border: 1px solid var(--border);
+        background: var(--card);
+        border-radius: 16px;
+        padding: 16px;
+        backdrop-filter: blur(10px);
+      }
+      .drop {
+        border: 1.5px dashed var(--border);
+        border-radius: 14px;
+        padding: 22px;
+        display: grid;
+        gap: 10px;
+        place-items: center;
+        text-align: center;
+        transition: border-color 150ms ease, background 150ms ease;
+      }
+      .drop.dragover {
+        border-color: rgba(124, 92, 255, 0.8);
+        background: rgba(124, 92, 255, 0.10);
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      input[type="file"] {
+        display: none;
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 14px;
+        transition: transform 90ms ease, border-color 150ms ease, background 150ms ease;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn.primary {
+        border-color: rgba(124, 92, 255, 0.55);
+        background: linear-gradient(135deg, rgba(124, 92, 255, 0.70), rgba(65, 209, 255, 0.55));
+        color: #0b0f19;
+      }
+      .btn.danger {
+        border-color: rgba(255, 77, 109, 0.5);
+      }
+      .meta {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 13px;
+        display: grid;
+        gap: 6px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .status {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .status.error {
+        color: var(--danger);
+        white-space: pre-wrap;
+      }
+      .file {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 12px;
+      }
+      .foot {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="hero">
+        <div>
+          <h1>上传图片 → 转成 PSD</h1>
+          <p class="sub">支持 PNG/JPG/WebP/TIFF 等，尽量保留透明通道（alpha）。转换在本机完成。</p>
+        </div>
+        <div class="badge" id="healthBadge">检查中…</div>
+      </div>
+
+      <div class="card">
+        <div class="drop" id="drop">
+          <div style="font-weight: 700">把图片拖到这里</div>
+          <div class="status" id="hint">或点击选择文件，然后开始转换</div>
+
+          <div class="actions">
+            <label class="btn" for="fileInput">选择图片</label>
+            <button class="btn primary" id="convertBtn" disabled>开始转换</button>
+            <button class="btn danger" id="clearBtn" disabled>清除</button>
+            <input id="fileInput" type="file" accept="image/*" />
+          </div>
+
+          <div class="meta">
+            <div class="row">
+              <div>已选择：</div>
+              <div class="file" id="fileName">（无）</div>
+            </div>
+            <div class="row">
+              <div>大小：</div>
+              <div class="file" id="fileSize">-</div>
+            </div>
+            <div class="status" id="status"></div>
+          </div>
+        </div>
+
+        <div class="foot">
+          如果提示找不到 <span class="file">magick</span>，请先安装 ImageMagick 并把它加入 PATH。<br />
+          需要多图层 PSD（例如多张图按图层组合）的话，告诉我我可以继续扩展。
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const drop = document.getElementById("drop");
+      const fileInput = document.getElementById("fileInput");
+      const convertBtn = document.getElementById("convertBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const fileName = document.getElementById("fileName");
+      const fileSize = document.getElementById("fileSize");
+      const statusEl = document.getElementById("status");
+      const healthBadge = document.getElementById("healthBadge");
+
+      let selectedFile = null;
+
+      function fmtBytes(bytes) {
+        if (!Number.isFinite(bytes)) return "-";
+        const units = ["B", "KB", "MB", "GB"];
+        let i = 0;
+        let v = bytes;
+        while (v >= 1024 && i < units.length - 1) {
+          v /= 1024;
+          i++;
+        }
+        return `${v.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+      }
+
+      function setStatus(msg, isError = false) {
+        statusEl.textContent = msg || "";
+        statusEl.className = "status" + (isError ? " error" : "");
+      }
+
+      function setFile(f) {
+        selectedFile = f;
+        fileName.textContent = f ? f.name : "（无）";
+        fileSize.textContent = f ? fmtBytes(f.size) : "-";
+        convertBtn.disabled = !f;
+        clearBtn.disabled = !f;
+        setStatus("");
+      }
+
+      async function checkHealth() {
+        try {
+          const r = await fetch("/health");
+          const j = await r.json();
+          if (j.imagemagick) {
+            healthBadge.textContent = "ImageMagick：已就绪";
+          } else {
+            healthBadge.textContent = "ImageMagick：未检测到";
+          }
+        } catch {
+          healthBadge.textContent = "服务未就绪";
+        }
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      async function convert() {
+        if (!selectedFile) return;
+        convertBtn.disabled = true;
+        setStatus("转换中…请稍等");
+
+        const fd = new FormData();
+        fd.append("file", selectedFile);
+
+        try {
+          const r = await fetch("/api/convert", { method: "POST", body: fd });
+          if (!r.ok) {
+            const t = await r.text();
+            setStatus(t || `转换失败（HTTP ${r.status}）`, true);
+            convertBtn.disabled = false;
+            return;
+          }
+
+          const blob = await r.blob();
+          const base = selectedFile.name.replace(/\\.[^.]+$/, "");
+          downloadBlob(blob, `${base || "image"}.psd`);
+          setStatus("完成：已下载 PSD");
+        } catch (e) {
+          setStatus(String(e || "转换失败"), true);
+        } finally {
+          convertBtn.disabled = !selectedFile;
+        }
+      }
+
+      drop.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        drop.classList.add("dragover");
+      });
+      drop.addEventListener("dragleave", () => drop.classList.remove("dragover"));
+      drop.addEventListener("drop", (e) => {
+        e.preventDefault();
+        drop.classList.remove("dragover");
+        const f = e.dataTransfer?.files?.[0];
+        if (f) setFile(f);
+      });
+
+      fileInput.addEventListener("change", () => {
+        const f = fileInput.files?.[0];
+        if (f) setFile(f);
+      });
+
+      convertBtn.addEventListener("click", convert);
+      clearBtn.addEventListener("click", () => {
+        fileInput.value = "";
+        setFile(null);
+      });
+
+      checkHealth();
+    </script>
+  </body>
+</html>
+
